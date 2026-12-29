@@ -1,0 +1,60 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Unit tests and Windows publish
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Unit tests
+        run: dotnet test .\tests\Hush.Tests\Hush.Tests.csproj -c Release -p:RestoreLockedMode=true --collect "XPlat Code Coverage" --results-directory TestResults
+      - name: Check core branch coverage
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem TestResults -Recurse -Filter coverage.cobertura.xml -File | Select-Object -First 1
+          if (-not $file) { throw 'Coverage report is missing' }
+          [xml]$coverage = Get-Content -LiteralPath $file.FullName -Raw
+          $covered = 0
+          $total = 0
+          foreach ($line in $coverage.SelectNodes("//class[@name='Hush.PreviewTranscript' or starts-with(@name,'Hush.Interaction')]/lines/line[@condition-coverage]")) {
+            if ($line.GetAttribute('condition-coverage') -match '\((\d+)/(\d+)\)') {
+              $covered += [int]$Matches[1]
+              $total += [int]$Matches[2]
+            }
+          }
+          if ($total -eq 0) { throw 'Core branch coverage is missing' }
+          $core = $covered / $total
+          $overall = [double]$coverage.DocumentElement.GetAttribute('branch-rate')
+          'Core branch coverage: {0:P1}; overall: {1:P1}' -f $core, $overall |
+            Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if ($core -lt 0.70) { throw 'Core branch coverage is below 70%' }
+      - name: Publish and verify the Windows executable
+        shell: pwsh
+        run: |
+          dotnet publish .\src\Hush\Hush.csproj -c Release --self-contained true -p:RestoreLockedMode=true -o dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path -LiteralPath .\dist\voices\af_heart.npy -PathType Leaf)) { throw 'Published Kokoro voice is missing' }
+          $stdout = Join-Path $env:RUNNER_TEMP 'hush-version.txt'
+          $process = Start-Process .\dist\Hush.exe --version -RedirectStandardOutput $stdout -PassThru -Wait
+          $version = Get-Content -LiteralPath $stdout
+          if ($process.ExitCode -ne 0 -or $version -notmatch '^Hush \d+\.\d+\.\d+$') { throw 'Published Hush could not start' }
+          Write-Host $version
