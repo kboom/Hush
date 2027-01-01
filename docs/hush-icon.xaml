@@ -1,0 +1,37 @@
+<DrawingImage xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+  <DrawingImage.Drawing>
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M0,0 H256 V256 H0 Z" />
+      <GeometryDrawing>
+        <GeometryDrawing.Geometry>
+          <RectangleGeometry Rect="10,10,236,236" RadiusX="57" RadiusY="57" />
+        </GeometryDrawing.Geometry>
+        <GeometryDrawing.Brush>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#513578" Offset="0" />
+            <GradientStop Color="#231830" Offset="1" />
+          </LinearGradientBrush>
+        </GeometryDrawing.Brush>
+        <GeometryDrawing.Pen>
+          <Pen Brush="#795DA0" Thickness="4" />
+        </GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing>
+        <GeometryDrawing.Geometry>
+          <RectangleGeometry Rect="105,51,46,89" RadiusX="23" RadiusY="23" />
+        </GeometryDrawing.Geometry>
+        <GeometryDrawing.Brush>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FFF7FF" Offset="0" />
+            <GradientStop Color="#DECDFF" Offset="1" />
+          </LinearGradientBrush>
+        </GeometryDrawing.Brush>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M81,110 V119 C81,145 102,166 128,166 C154,166 175,145 175,119 V110 M128,166 V194 M104,194 H152">
+        <GeometryDrawing.Pen>
+          <Pen Brush="#E8DBFF" Thickness="15" StartLineCap="Round" EndLineCap="Round" />
+        </GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage.Drawing>
+</DrawingImage>

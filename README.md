@@ -76,6 +76,8 @@ From a clean checkout, build with PowerShell 7.4 or newer and the .NET 10 SDK:
 
 The MSI goes to `installer\bin\msi` and uses the version in `src\Hush\Hush.csproj`. Keep the WiX package ID fixed so newer MSI versions recognize existing installs. The build downloads WPF's third-party notices from the source commit of the restored runtime pack.
 
+The executable and Start menu shortcut use the [launcher icon](src/Hush/Assets/Hush.ico), rendered from [vector artwork](docs/hush-icon.xaml) at 16, 20, 24, 32, 40, 48, 64, and 256 pixels.
+
 **Public release is blocked until the payload is cleared for redistribution** (see [Third-party licenses](THIRD-PARTY-NOTICES.md#redistributing-binaries)). Once cleared, set the Actions repository variable `HUSH_REDISTRIBUTION_APPROVED_SHA` to the full commit SHA reviewed for release. Push a tag matching that commit's version on `main`, such as `v0.1.0`. The release workflow tests the MSI's install, upgrade, and uninstall before publishing the tested file. It requires no signing secrets. Use a higher three-part version for each new release.
 
 If publication fails after tagging and the workflow itself needs a fix, run **Windows release** on `main` with the existing tag as `release_tag`. It rebuilds and tests the approved tagged commit without moving the tag.
