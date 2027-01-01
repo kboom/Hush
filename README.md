@@ -76,9 +76,11 @@ From a clean checkout, build with PowerShell 7.4 or newer and the .NET 10 SDK:
 
 The MSI goes to `installer\bin\msi` and uses the version in `src\Hush\Hush.csproj`. Keep the WiX package ID fixed so newer MSI versions recognize existing installs. The build downloads WPF's third-party notices from the source commit of the restored runtime pack.
 
-**Public release is blocked until the payload is cleared for redistribution** (see [Third-party licenses](THIRD-PARTY-NOTICES.md#redistributing-binaries)). Once cleared, set the Actions repository variable `HUSH_REDISTRIBUTION_APPROVED_SHA` to the full commit SHA reviewed for release. Push a tag matching that commit's version on `main`, such as `v0.1.0`. The release workflow tests the MSI's install, upgrade, and uninstall before publishing the tested file. It requires no signing secrets. Use a higher three-part version for each new release.
+The executable and Start menu shortcut use the [launcher icon](src/Hush/Assets/Hush.ico), rendered from [vector artwork](docs/hush-icon.xaml) at 16, 20, 24, 32, 40, 48, 64, and 256 pixels.
 
-If publication fails after tagging and the workflow itself needs a fix, run **Windows release** on `main` with the existing tag as `release_tag`. It rebuilds and tests the approved tagged commit without moving the tag.
+Merging a version into `main` creates a draft on [GitHub Releases](https://github.com/kboom/Hush/releases) without creating a Git tag or publishing an MSI. Later merges with the same version leave that release alone. Use a higher three-part version for each new release.
+
+**Public release is blocked until the payload is cleared for redistribution** (see [Third-party licenses](THIRD-PARTY-NOTICES.md#redistributing-binaries)). Once cleared, set the Actions repository variable `HUSH_REDISTRIBUTION_APPROVED_SHA` to the full commit SHA reviewed for release. After the draft appears, push a matching version tag on that commit on `main`, such as `v0.1.1`. The tag-triggered workflow tests MSI install, upgrade, and uninstall, then attaches the tested MSI to the draft and publishes it. It requires no signing secrets. If a tag-triggered run fails because of approval or a transient error, re-run it after correcting the issue; do not move the tag.
 
 ## License
 
