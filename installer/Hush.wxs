@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Id="kboom.Hush" Name="Hush" Manufacturer="Hush" Version="$(var.HushVersion)" Scope="perUserOrMachine">
+  <Package Id="kboom.Hush" Name="Hush" Manufacturer="Hush" Version="$(var.HushVersion)" Scope="perUser">
     <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of Hush is already installed." />
     <Media Id="1" Cabinet="hush.cab" EmbedCab="yes" />
 
@@ -9,7 +9,7 @@
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuShortcut">
         <Shortcut Id="HushShortcut" Name="Hush" Target="[INSTALLFOLDER]Hush.exe" WorkingDirectory="INSTALLFOLDER" />
-        <RegistryValue Root="HKMU" Key="Software\Hush" Name="StartMenuShortcut" Value="1" Type="integer" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Hush" Name="StartMenuShortcut" Value="1" Type="integer" KeyPath="yes" />
       </Component>
     </StandardDirectory>
 
