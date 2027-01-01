@@ -1,5 +1,3 @@
-using KokoroSharp.Core;
-using KokoroSharp.Processing;
 using Whisper.net;
 
 namespace Hush;
@@ -38,36 +36,3 @@ internal sealed class WhisperModel(string path) : IDisposable
 }
 
 internal readonly record struct SpeechSegment(TimeSpan Start, TimeSpan End, string Text);
-
-internal sealed class VoiceModel : IDisposable
-{
-    public const string FileName = "kokoro-v1.0.onnx";
-    public const int SampleRate = 24_000;
-
-    private readonly KokoroModel model;
-    private readonly KokoroVoice voice;
-
-    public VoiceModel(string path)
-    {
-        voice = KokoroVoice.FromPath(Path.Combine(AppContext.BaseDirectory, "voices", "af_heart.npy"));
-        model = new KokoroModel(path);
-    }
-
-    public IEnumerable<float[]> Synthesize(string text, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var tokens = Tokenizer.Tokenize(text);
-        foreach (var segment in SegmentationSystem.SplitToSegments(tokens, new()))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var samples = model.Infer(segment, voice.Features);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (samples.Length > 0)
-            {
-                yield return samples;
-            }
-        }
-    }
-
-    public void Dispose() => model.Dispose();
-}

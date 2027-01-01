@@ -1,31 +1,30 @@
 # Third-party licenses
 
-Hush's own code is [MIT licensed](LICENSE). The source repository references, but does not vendor, the packages, models, or voice below. They keep their own licenses.
+Hush's own code is [MIT licensed](LICENSE). The source repository references but does not vendor the packages or model below. They keep their own licenses.
 
 | Component | Upstream license |
 |---|---|
-| [Whisper.net and its CUDA 12 packages](https://github.com/sandrohanea/whisper.net) 1.9.6, including [Whisper.cpp](https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE) | MIT |
-| [KokoroSharp and KokoroSharp.CPU](https://github.com/Lyrcaxis/KokoroSharp) 0.8.5, code only | MIT |
-| [ONNX Runtime](https://github.com/microsoft/onnxruntime/blob/v1.22.0/LICENSE) 1.22.0, native and managed packages | MIT; see also its [third-party notices](https://github.com/microsoft/onnxruntime/blob/v1.22.0/ThirdPartyNotices.txt) |
-| [NAudio and its component packages](https://github.com/naudio/NAudio) 2.2.1 | MIT |
-| [MisakiSharp](https://github.com/Lyrcaxis/MisakiSharp/tree/beb91a9f06ebe5e25e595b5a3c990ee616ad75e5) 2.2.0 | Apache-2.0 declared in NuGet; see the [upstream NOTICE](https://github.com/Lyrcaxis/MisakiSharp/blob/beb91a9f06ebe5e25e595b5a3c990ee616ad75e5/NOTICE) for code and data with other terms |
-| [NumSharp](https://github.com/SciSharp/NumSharp/blob/master/LICENSE) 0.30.0 | Apache-2.0 |
-| [OpenAL Soft native library](https://www.nuget.org/packages/Silk.NET.OpenAL.Soft.Native/1.23.1), pulled in by KokoroSharp | LGPL-2.0-or-later |
-| [.NET Runtime](https://github.com/dotnet/runtime), [WPF](https://github.com/dotnet/wpf), [System.Numerics.Tensors](https://github.com/dotnet/runtime), and [Microsoft.Extensions.AI.Abstractions](https://github.com/dotnet/extensions) | MIT; keep the runtime packs' third-party notices when redistributing |
+| [Whisper.net and its CUDA 12 packages](https://github.com/sandrohanea/whisper.net/blob/eb7fdccbe5cfd3ad2102f7360aed8621c0ea4902/LICENSE) 1.9.6, including [Whisper.cpp](https://github.com/ggml-org/whisper.cpp/blob/96ec4d9823e9d0211944172da35f9f29134af990/LICENSE) | MIT |
+| [NAudio.WinMM and NAudio.Core](https://github.com/naudio/NAudio/blob/b5d5ff83fd378f046398891fe5cd99426ce44732/license.txt) 2.2.1 | MIT; see the component attributions below |
+| [Microsoft.Extensions.AI.Abstractions](https://github.com/dotnet/extensions/tree/ec513f282588f3913b27da41b51bca01c333b3a7) 11.1.0 | MIT |
+| [.NET Runtime](https://github.com/dotnet/runtime) and [WPF](https://github.com/dotnet/wpf) | MIT; see also the runtime packs' third-party notices |
 | [Coverlet](https://github.com/coverlet-coverage/coverlet), [Microsoft test platform](https://github.com/microsoft/vstest), and [Json.NET](https://github.com/JamesNK/Newtonsoft.Json) | MIT; test-only |
 | [xUnit](https://github.com/xunit/xunit) and its test tooling | Apache-2.0; test-only |
 
 The complete resolved package versions are in the [app lockfile](src/Hush/packages.lock.json) and [test lockfile](tests/Hush.Tests/packages.lock.json).
 
-| Model or voice | Upstream license |
+Whisper.cpp's [CPU](https://github.com/ggml-org/whisper.cpp/blob/96ec4d9823e9d0211944172da35f9f29134af990/ggml/src/ggml-cpu/ops.cpp#L6082) and [CUDA](https://github.com/ggml-org/whisper.cpp/blob/96ec4d9823e9d0211944172da35f9f29134af990/ggml/src/ggml-cuda/rope.cu#L21) rotary embedding implementations include MIT-licensed code, copyright (c) 2023 Jeffrey Quesnelle and Bowen Peng.
+
+NAudio.Core includes the [Cockos WDL resampler](https://github.com/naudio/NAudio/blob/b5d5ff83fd378f046398891fe5cd99426ce44732/NAudio.Core/Dsp/WdlResampler.cs), copyright (c) 2005 and later Cockos Incorporated, and [Stephan M. Bernsee's pitch shifter](https://github.com/naudio/NAudio/blob/b5d5ff83fd378f046398891fe5cd99426ce44732/NAudio.Core/Dsp/SmbPitchShifter.cs), copyright 1999–2006 under the Wide Open License. Its [G.722 codec](https://github.com/naudio/NAudio/blob/b5d5ff83fd378f046398891fe5cd99426ce44732/NAudio.Core/Codecs/G722Codec.cs) acknowledges Steve Underwood and Carnegie Mellon University (Chengxiang Lu and Alex Hauptmann); see the [original permissions](https://github.com/sippy/libg722/blob/8045767af59a6721436ba1fd066960ede38178eb/LICENSE).
+
+| Model (not bundled) | Upstream license |
 |---|---|
 | [OpenAI Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo), [converted to GGML](https://huggingface.co/ggerganov/whisper.cpp/blob/98aa99a0a9db05ae2342309f5096248665f7cba3/README.md) | MIT |
-| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), [converted to ONNX](https://github.com/Lyrcaxis/KokoroSharpBinaries/releases/tag/v2.0.0), and its `af_heart` voice converted to NumPy by KokoroSharp | Apache-2.0; see the [model card's training data attribution](https://huggingface.co/hexgrad/Kokoro-82M#creative-commons-attribution) |
 
 ## Redistributing binaries
 
-The local `dist` build is not ready to redistribute. It includes the self-contained .NET/WPF runtime, native libraries, and the Kokoro voice, even though Git does not track those files. This inventory does not replace the original license texts, copyright notices, or vendor terms.
+The Windows MSI includes the upstream licenses and notices in `licenses`. The MSI build copies the original files from `installer\licenses` and from the resolved .NET and Windows Desktop runtime packs. It obtains WPF's third-party notices from the exact source commit recorded in the Windows Desktop pack. When updating a locked package, refresh its bundled notices before approving a release.
 
-Before sharing a prebuilt zip or installer, preserve the applicable license and notice files. Review the LGPL requirements for `soft_oal.dll` and the [MisakiSharp NOTICE](https://github.com/Lyrcaxis/MisakiSharp/blob/beb91a9f06ebe5e25e595b5a3c990ee616ad75e5/NOTICE), which identifies LGPL- and GPL-derived portions; the package's Apache-2.0 label alone does not settle those obligations.
+A local `dist` build does not collect these notices. If redistributing a portable build, include the original notices for its exact payload; this inventory does not replace them.
 
-Users install the NVIDIA driver, CUDA Toolkit, and Visual C++ Redistributable separately. If a future installer includes NVIDIA or Microsoft redistributables, check the exact files and versions against the [CUDA EULA](https://docs.nvidia.com/cuda/archive/12.4.0/eula/index.html) and the [Visual C++ redistribution terms](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files).
+Users install the NVIDIA driver, CUDA Toolkit, and Visual C++ Redistributable separately. The Windows Desktop pack includes its own [app-local WPF redistributables](https://github.com/dotnet/wpf/blob/main/Documentation/redistributables.md), which Hush ships unchanged as part of that pack.

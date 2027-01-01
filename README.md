@@ -6,49 +6,42 @@
 
 *Demo of the Hush overlay with scripted text. No desktop or microphone recording.*
 
-Dictation runs locally on your NVIDIA GPU with Whisper and CUDA 12. Optional Read Aloud runs locally on the CPU with Kokoro. No cloud speech service, account, or Python required.
+Dictation runs locally on your NVIDIA GPU with Whisper and CUDA 12. No cloud speech service, account, or Python required.
 
 ## Use it
 
-After setup, open `dist\Hush.exe` or double-click `Hush.cmd` from the repository root. A translucent mic inside a faint ring sits just above the taskbar on the monitor you started on. Click anywhere inside the ring; content underneath remains visible. Hush stays above normal apps without taking focus.
+After setup, open **Hush** from the Start menu if installed, or run `dist\Hush.exe` or `Hush.cmd` if you built from source. A translucent mic inside a faint ring sits just above the taskbar on the monitor you started on. Click anywhere inside the ring; content underneath remains visible. Hush stays above normal apps without taking focus.
 
 | Action | What Hush does |
 |---|---|
 | **Click the mic** or press **Ctrl+Alt+D** | Start listening. Provisional words appear above the button. |
 | **Click again** or press **Ctrl+Alt+D** | Stop, compute the final transcript, copy it once, and close the preview after a brief confirmation. Paste at your convenience. Hush never pastes or presses Enter. |
-| **Select text and press Ctrl+Alt+R** | Read the selection aloud using the local Kokoro voice. Press it again or click the button to stop. |
-| **Right-click → Read clipboard** | Explicit fallback for apps that do not expose a selection. First copy the intended text yourself. Hush does not capture your clipboard automatically. |
-| **Right-click → Quit Hush** | Close Hush and cancel in-flight capture or playback. |
+| **Right-click → Quit Hush** | Close Hush and cancel in-flight dictation. |
 
-If the clipboard is busy, the transcript stays visible. Click to retry, or use **Discard uncopied transcript** from the menu. If there is no speech, Hush leaves the clipboard unchanged. Dictation automatically stops at ten minutes. Read Aloud accepts up to 10,000 characters at a time and uses the configured **English** voice; dictation is multilingual. Hush does not record while it is reading aloud. It does not speak unless you explicitly ask.
+If the clipboard is busy, the transcript stays visible. Click to retry, or use **Discard uncopied transcript** from the menu. If there is no speech, Hush leaves the clipboard unchanged. Dictation is multilingual and automatically stops at ten minutes.
 
-Read Aloud uses Windows UI Automation and only attempts the foreground app's selected text. It does not read password controls, scan background windows, or simulate Ctrl+C. Apps that do not expose their current selection show a fallback hint. Secure desktops, elevated apps and exclusive-fullscreen windows are not supported. If a shortcut is already taken, Hush reports it; the mouse and **Read clipboard** are still available.
+If Ctrl+Alt+D is already taken, Hush reports it and you can still click the mic.
 
 ## Setup and diagnostics
 
 Use Windows 11 x64 with an NVIDIA GPU, a compatible driver and [CUDA 12.4.1 or later in the CUDA 12 series](https://developer.nvidia.com/cuda-12-4-1-download-archive), and the [Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
-Build from source with the .NET 10 SDK. The published folder contains the .NET runtime; keep the whole folder together.
+Build from source with the .NET 10 SDK. Publish into an empty output folder so files from an earlier build do not carry over. The published folder contains the .NET runtime; keep the whole folder together.
 
 ```powershell
 dotnet publish .\src\Hush\Hush.csproj -c Release --self-contained true -p:RestoreLockedMode=true -o dist
 ```
 
-Place the following files in `%LOCALAPPDATA%\Hush\models`, or set `HUSH_MODEL_DIR` to their folder before launching.
+Download the [multilingual Whisper Turbo model](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-large-v3-turbo.bin) as `ggml-large-v3-turbo.bin` and put it in `%LOCALAPPDATA%\Hush\models`, or set `HUSH_MODEL_DIR` to its folder before launching.
 
-| File in the model folder | Source |
-|---|---|
-| `ggml-large-v3-turbo.bin` | [Preconverted multilingual Whisper Turbo weights](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-large-v3-turbo.bin). |
-| `kokoro-v1.0.onnx` | Download [KokoroSharp's English ONNX model](https://github.com/Lyrcaxis/KokoroSharpBinaries/releases/download/v2.0.0/kokoro.onnx) and save it under this name. The build obtains the `af_heart` voice from NuGet. |
-
-Hush never downloads models itself and does not need cuDNN. `--check` reports whether model files and UI Automation are available; use `--speech-check` to test actual inference.
+Hush never downloads the model itself and does not need cuDNN. `--check` reports whether the model file exists; use `--speech-check` to test actual inference.
 
 ## Data handling
 
-Hush keeps audio and transcripts in memory, including during final decoding. It does not keep a history or send audio or text over the network. Hush asks Windows not to include its clipboard copies in clipboard history or cloud sync; other apps can still read text on the system clipboard. Diagnostics do not contain selected text or dictated words.
+Hush keeps audio and transcripts in memory, including during final decoding. It does not keep a history or send audio or text over the network. Hush asks Windows not to include its clipboard copies in clipboard history or cloud sync; other apps can still read text on the system clipboard. Diagnostics do not log dictated words.
 
 ## Verify
 
-Windows CI runs the unit suite with locked packages, reports overall branch coverage, and enforces a 70% branch floor across the interaction controller and preview transcript. It also starts the published executable. Unit tests do not record, play audio, or change the Windows clipboard.
+Windows CI runs the unit suite with locked packages, reports overall branch coverage, and enforces a 70% branch floor across the interaction controller and preview transcript. It also installs, upgrades and uninstalls the MSI on a disposable Windows runner. Unit tests do not record or change the Windows clipboard.
 
 ```powershell
 dotnet test .\tests\Hush.Tests\Hush.Tests.csproj -p:RestoreLockedMode=true --collect "XPlat Code Coverage"
@@ -59,14 +52,32 @@ For an interactive Windows smoke check, run the following against the published 
 ```powershell
 .\dist\Hush.exe --check | Out-Host
 .\dist\Hush.exe --window-check | Out-Host
-.\dist\Hush.exe --speech-check | Out-Host
+.\dist\Hush.exe --speech-check .\sample.wav "expected words in the sample" | Out-Host
 ```
 
-The window check opens the idle overlay briefly without reserving hotkeys. The speech check synthesizes a fixed phrase on CPU and checks CUDA Whisper's timed preview and final transcript. Neither opens the microphone, plays audible audio, or writes to the clipboard.
-For a live check in a disposable editor, dictate a short sentence, paste it, then select it and press Ctrl+Alt+R. Click the mic while it reads to check Stop.
+The window check opens the idle overlay briefly without reserving hotkeys. The speech check reads a mono 16 kHz, 16-bit PCM WAV file (1–30 seconds) and looks for the expected phrase in both the CUDA Whisper preview and the final transcript. Neither opens the microphone or writes to the clipboard.
+For a live check, dictate a short sentence and paste the final transcript into an editor.
 
-`Interaction.cs` owns one turn at a time. `SpeechAudio.cs` owns the audio devices; `SpeechModels.cs` calls the inference libraries. `SelectedText.cs` isolates accessibility providers in a bounded helper process, and `WindowsDesktop.cs` handles the Windows overlay and clipboard boundaries.
+`Interaction.cs` owns one turn at a time. `SpeechAudio.cs` captures microphone audio; `SpeechModels.cs` calls Whisper. `WindowsDesktop.cs` handles the Windows overlay and clipboard boundaries.
+
+## Windows installer and upgrades
+
+When available, download `Hush-<version>-win-x64.msi` from [GitHub Releases](https://github.com/kboom/Hush/releases). The MSI is unsigned: Windows may show an unknown-publisher warning, and managed devices may block the install.
+
+The MSI defaults to a per-user install under `%LOCALAPPDATA%\Programs\Hush` and adds a **Hush** Start menu shortcut. To update an MSI installation, quit Hush and run the newer MSI; no uninstall is needed. The update replaces the installed app and keeps the model files. To remove the app, use **Settings → Apps → Installed apps**. The installer does not install the CUDA prerequisites or models, add a startup entry, or launch Hush automatically.
+
+## Build and publish the MSI
+
+From a clean checkout, build with PowerShell 7.4 or newer and the .NET 10 SDK:
+
+```powershell
+.\installer\Build-Msi.ps1
+```
+
+The MSI goes to `installer\bin\msi` and uses the version in `src\Hush\Hush.csproj`. Keep the WiX package ID fixed so newer MSI versions recognize existing installs. The build downloads WPF's third-party notices from the source commit of the restored runtime pack.
+
+**Public release is blocked until the payload is cleared for redistribution** (see [Third-party licenses](THIRD-PARTY-NOTICES.md#redistributing-binaries)). Once cleared, set the Actions repository variable `HUSH_REDISTRIBUTION_APPROVED_SHA` to the full commit SHA reviewed for release. Push a tag matching that commit's version on `main`, such as `v0.1.0`. The release workflow tests the MSI's install, upgrade, and uninstall before publishing the tested file. It requires no signing secrets. Use a higher three-part version for each new release.
 
 ## License
 
-Hush's source is under the [MIT License](LICENSE). Model weights and prebuilt binaries are not distributed in this repository. See [Third-party licenses](THIRD-PARTY-NOTICES.md) for what the build uses and what must be checked before redistributing it.
+Hush's source is under the [MIT License](LICENSE). The source repository does not include model weights or prebuilt binaries. See [Third-party licenses](THIRD-PARTY-NOTICES.md) for what the build uses and what must be checked before redistributing it.

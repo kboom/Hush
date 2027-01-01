@@ -1,0 +1,7 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <PropertyGroup>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputName>Hush-$(HushVersion)-win-x64</OutputName>
+    <DefineConstants>HushVersion=$(HushVersion);PublishDir=$(HushPublishDir)</DefineConstants>
+  </PropertyGroup>
+</Project>

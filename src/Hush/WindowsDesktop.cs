@@ -176,39 +176,6 @@ internal static class PrivateClipboard
         }
     }
 
-    public static string Read()
-    {
-        Open(0);
-        try
-        {
-            var handle = GetClipboardData(UnicodeText);
-            if (handle == 0)
-            {
-                return "";
-            }
-            var address = GlobalLock(handle);
-            if (address == 0)
-            {
-                throw new Win32Exception();
-            }
-            try
-            {
-                var length = (int)Math.Min((nuint)SelectedText.MaxLength, GlobalSize(handle) / 2);
-                var text = Marshal.PtrToStringUni(address, length) ?? "";
-                var end = text.IndexOf('\0');
-                return end < 0 ? text : text[..end];
-            }
-            finally
-            {
-                GlobalUnlock(handle);
-            }
-        }
-        finally
-        {
-            CloseClipboard();
-        }
-    }
-
     private static void Open(nint owner)
     {
         for (var attempt = 0; attempt < 6; attempt++)
@@ -226,12 +193,10 @@ internal static class PrivateClipboard
     [DllImport("user32.dll")] private static extern bool CloseClipboard();
     [DllImport("user32.dll", SetLastError = true)] private static extern bool EmptyClipboard();
     [DllImport("user32.dll", SetLastError = true)] private static extern nint SetClipboardData(uint format, nint data);
-    [DllImport("user32.dll")] private static extern nint GetClipboardData(uint format);
     [DllImport("user32.dll", EntryPoint = "RegisterClipboardFormatW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern uint RegisterClipboardFormat(string format);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern nint GlobalAlloc(uint flags, nuint bytes);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern nint GlobalLock(nint handle);
     [DllImport("kernel32.dll")] private static extern bool GlobalUnlock(nint handle);
     [DllImport("kernel32.dll")] private static extern nint GlobalFree(nint handle);
-    [DllImport("kernel32.dll")] private static extern nuint GlobalSize(nint handle);
 }

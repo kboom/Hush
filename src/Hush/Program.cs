@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Threading;
 
 namespace Hush;
@@ -18,17 +16,14 @@ internal static class Program
             switch (args)
             {
                 case ["--version"]:
-                    Console.WriteLine("Hush 0.1.0");
+                    Console.WriteLine($"Hush {typeof(Program).Assembly.GetName().Version!.ToString(3)}");
                     return 0;
                 case ["--check"]:
                     return Check(audio);
-                case ["--selection", var target] when nint.TryParse(target, NumberStyles.Integer, CultureInfo.InvariantCulture, out var hwnd):
-                    return SelectedText.RunHelper(hwnd);
-                case ["--speech-check"]:
-                    return SpeechCheck.RunAsync(Path.Combine(models, WhisperModel.FileName),
-                        Path.Combine(models, VoiceModel.FileName)).GetAwaiter().GetResult();
-                case ["--speech-check", var whisperPath, var voicePath]:
-                    return SpeechCheck.RunAsync(whisperPath, voicePath).GetAwaiter().GetResult();
+                case ["--speech-check", var wavePath, var expectedPhrase]
+                    when !string.IsNullOrWhiteSpace(wavePath) && !string.IsNullOrWhiteSpace(expectedPhrase):
+                    return SpeechCheck.RunAsync(Path.Combine(models, WhisperModel.FileName), wavePath, expectedPhrase)
+                        .GetAwaiter().GetResult();
                 case ["--window-check"]:
                     return Run(audio, windowCheck: true);
                 case []:
@@ -42,11 +37,12 @@ internal static class Program
                         return Run(audio, windowCheck: false);
                     }
                 default:
-                    Console.Error.WriteLine("Usage: Hush [--version | --check | --window-check | --speech-check [<whisper-model> <kokoro-model>]]");
+                    Console.Error.WriteLine("Usage: Hush [--version | --check | --window-check | --speech-check <wav-file> <expected-phrase>]");
                     return 2;
             }
         }
-        catch (Exception error) when (SpeechAudio.IsDeviceOrModelError(error) || error is OperationCanceledException)
+        catch (Exception error) when (SpeechAudio.IsDeviceOrModelError(error) || error is OperationCanceledException ||
+            (args is ["--speech-check", _, _] && error is FormatException or InvalidDataException))
         {
             if (args.Length == 0)
             {
@@ -62,11 +58,9 @@ internal static class Program
 
     private static int Check(SpeechAudio audio)
     {
-        var uia = AutomationElement.RootElement is not null;
-        Console.WriteLine($"Local dictation model: {(audio.CanDictate ? "available" : "missing")}");
-        Console.WriteLine($"Local Read Aloud model: {(audio.CanRead ? "available" : "missing")}");
-        Console.WriteLine($"Windows UI Automation: {(uia ? "available" : "not available; use Read clipboard")}");
-        return audio.CanDictate && audio.CanRead && uia ? 0 : 1;
+        var available = audio.CanDictate;
+        Console.WriteLine($"Local dictation model: {(available ? "available" : "missing")}");
+        return available ? 0 : 1;
     }
 
     private static int Run(SpeechAudio audio, bool windowCheck)
@@ -97,9 +91,9 @@ internal static class Program
             };
             timer.Start();
         }
-        else if (!audio.CanDictate || !audio.CanRead)
+        else if (!audio.CanDictate)
         {
-            window.ReportMissingModels();
+            window.ReportMissingModel();
         }
 
         return app.Run();

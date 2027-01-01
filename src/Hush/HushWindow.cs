@@ -13,7 +13,6 @@ namespace Hush;
 internal sealed class HushWindow : Window
 {
     private const int DictationKey = 1;
-    private const int SelectionKey = 2;
     private const uint CtrlAltNoRepeat = 0x4003;
     private const int MicSize = 34;
     private const double MicOpacity = 0.60;
@@ -33,7 +32,6 @@ internal sealed class HushWindow : Window
         Geometry.Parse("M10,4 A2,2 0 0 1 14,4 V11 A2,2 0 0 1 10,11 Z M7,10 V11 A5,5 0 0 0 17,11 V10 M12,16 V20 M9,20 H15"),
         new RectangleGeometry(new Rect(3, 3, 15, 15), 3, 3),
         Geometry.Parse("M5,12 H6 M11.5,12 H12.5 M18,12 H19"),
-        Geometry.Parse("M4,9 H8 L13,5 V19 L8,15 H4 Z M16,9 Q19,12 16,15 M19,6 Q24,12 19,18"),
         Geometry.Parse("M3,10.5 L8,15.5 L18,5.5"),
         Geometry.Parse("M18,10 A6,6 0 1 0 18,15 M19,5 V10 H14")
     ];
@@ -57,14 +55,13 @@ internal sealed class HushWindow : Window
         Opacity = MicOpacity
     };
     private readonly WindowsDesktop.Rect work;
-    private bool dictateHotkey, readHotkey;
+    private bool dictateHotkey;
     private nint handle, previewHandle;
 
     internal HushWindow(SpeechAudio audio, WindowsDesktop.Rect work)
     {
         this.work = work;
-        interaction = new(audio.CanDictate ? audio.RecordAsync : null, SelectedText.ReadAsync, PrivateClipboard.Read,
-            audio.CanRead ? audio.PlayAsync : null, text => PrivateClipboard.Copy(handle, text));
+        interaction = new(audio.CanDictate ? audio.RecordAsync : null, text => PrivateClipboard.Copy(handle, text));
         interaction.Changed += Render;
         clearTimer.Tick += (_, _) =>
         {
@@ -128,12 +125,7 @@ internal sealed class HushWindow : Window
         if (hotkeys)
         {
             dictateHotkey = WindowsDesktop.RegisterHotKey(handle, DictationKey, CtrlAltNoRepeat, 'D');
-            readHotkey = WindowsDesktop.RegisterHotKey(handle, SelectionKey, CtrlAltNoRepeat, 'R');
-            if (!readHotkey)
-            {
-                interaction.Notice("Ctrl+Alt+R unavailable", "Use Read clipboard from the icon menu");
-            }
-            else if (!dictateHotkey)
+            if (!dictateHotkey)
             {
                 interaction.Notice("Ctrl+Alt+D unavailable", "Click the mic to dictate");
             }
@@ -142,7 +134,7 @@ internal sealed class HushWindow : Window
 
     internal bool HasOverlayStyles() => WindowsDesktop.IsNonActivatingOverlay(handle, MicSize);
 
-    internal void ReportMissingModels() => interaction.Notice("Hush needs local speech models", "See the setup instructions");
+    internal void ReportMissingModel() => interaction.Notice("Hush needs a local dictation model", "See the setup instructions");
 
     protected override void OnClosed(EventArgs e)
     {
@@ -151,10 +143,6 @@ internal sealed class HushWindow : Window
         if (dictateHotkey)
         {
             WindowsDesktop.UnregisterHotKey(handle, DictationKey);
-        }
-        if (readHotkey)
-        {
-            WindowsDesktop.UnregisterHotKey(handle, SelectionKey);
         }
         preview.Close();
         base.OnClosed(e);
@@ -177,19 +165,10 @@ internal sealed class HushWindow : Window
 
     private nint OnHotkey(nint hwnd, int message, nint id, nint lParam, ref bool handled)
     {
-        if (message == WindowsDesktop.HotkeyMessage)
+        if (message == WindowsDesktop.HotkeyMessage && id == DictationKey)
         {
-            if (id == DictationKey)
-            {
-                Dispatcher.BeginInvoke(new Action(async () => await interaction.ToggleDictationAsync()));
-                handled = true;
-            }
-            else if (id == SelectionKey)
-            {
-                var target = WindowsDesktop.GetForegroundWindow();
-                Dispatcher.BeginInvoke(new Action(async () => await interaction.ReadAsync(target)));
-                handled = true;
-            }
+            Dispatcher.BeginInvoke(new Action(async () => await interaction.ToggleDictationAsync()));
+            handled = true;
         }
         return 0;
     }
@@ -197,26 +176,13 @@ internal sealed class HushWindow : Window
     private void PopulateMenu(ContextMenu menu)
     {
         menu.Items.Clear();
-        if (readHotkey)
-        {
-            menu.Items.Add(new MenuItem { Header = "Read selection: Ctrl+Alt+R", IsEnabled = false });
-        }
-        var read = new MenuItem { Header = "Read clipboard" };
-        read.Click += async (_, _) => await interaction.ReadAsync(fromClipboard: true);
-        menu.Items.Add(read);
-        if (interaction.IsReading)
-        {
-            var stop = new MenuItem { Header = "Stop reading" };
-            stop.Click += (_, _) => interaction.StopReading();
-            menu.Items.Add(stop);
-        }
         if (interaction.CanDiscard)
         {
             var discard = new MenuItem { Header = "Discard uncopied transcript" };
             discard.Click += (_, _) => interaction.Discard();
             menu.Items.Add(discard);
+            menu.Items.Add(new Separator());
         }
-        menu.Items.Add(new Separator());
         var quit = new MenuItem { Header = "Quit Hush" };
         quit.Click += (_, _) => Close();
         menu.Items.Add(quit);

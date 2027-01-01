@@ -2,6 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <Version>0.1.0</Version>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -10,8 +11,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="KokoroSharp.CPU" Version="0.8.5" />
-    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="Whisper.net" Version="1.9.6" />
     <PackageReference Include="Whisper.net.Runtime.Cuda12" Version="1.9.6" />
   </ItemGroup>
@@ -19,12 +19,4 @@
     <InternalsVisibleTo Include="Hush.Tests" />
     <Using Include="System.IO" />
   </ItemGroup>
-  <Target Name="PublishKokoroVoice" AfterTargets="ComputeFilesToPublish">
-    <!-- KokoroSharp copies its voice assets to the build output, not the publish output. -->
-    <ItemGroup>
-      <ResolvedFileToPublish Include="$(TargetDir)voices\af_heart.npy"
-                             RelativePath="voices\af_heart.npy"
-                             CopyToPublishDirectory="PreserveNewest" />
-    </ItemGroup>
-  </Target>
 </Project>

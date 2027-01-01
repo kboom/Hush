@@ -12,7 +12,7 @@ public sealed class InteractionTests
         var copied = new List<string>();
         CancellationToken stop = default;
         IProgress<RecordingUpdate>? updates = null;
-        var interaction = New((token, _, progress) =>
+        var interaction = new Interaction((token, _, progress) =>
         {
             stop = token;
             updates = progress;
@@ -49,7 +49,7 @@ public sealed class InteractionTests
     {
         var recordings = 0;
         var attempts = new List<string>();
-        var interaction = New((_, _, _) =>
+        var interaction = new Interaction((_, _, _) =>
         {
             recordings++;
             return Task.FromResult("keep this");
@@ -84,7 +84,7 @@ public sealed class InteractionTests
     public async Task ABlankTranscriptDoesNotChangeTheClipboard()
     {
         var copied = new List<string>();
-        var interaction = New((_, _, _) => Task.FromResult(" \t "), copy: copied.Add);
+        var interaction = new Interaction((_, _, _) => Task.FromResult(" \t "), copy: copied.Add);
 
         await interaction.ToggleDictationAsync();
 
@@ -98,7 +98,7 @@ public sealed class InteractionTests
         var result = PendingTranscript();
         var copied = new List<string>();
         CancellationToken cancellation = default;
-        var interaction = New((_, token, _) => { cancellation = token; return result.Task; }, copy: copied.Add);
+        var interaction = new Interaction((_, token, _) => { cancellation = token; return result.Task; }, copy: copied.Add);
 
         var turn = interaction.ToggleDictationAsync();
         interaction.Close();
@@ -109,100 +109,5 @@ public sealed class InteractionTests
         Assert.Empty(copied);
     }
 
-    [Fact]
-    public async Task AnUnsupportedSelectionNeverFallsBackToTheClipboard()
-    {
-        var spoken = new List<string>();
-        var clipboardReads = 0;
-        var interaction = New(
-            select: (handle, _) => { Assert.Equal((nint)17, handle); return Task.FromResult(""); },
-            read: () => { clipboardReads++; return " copied\t deliberately "; },
-            speak: (text, _, _) => { spoken.Add(text); return Task.CompletedTask; });
-
-        await interaction.ReadAsync(17);
-        Assert.Empty(spoken);
-        Assert.Equal(0, clipboardReads);
-
-        await interaction.ReadAsync(fromClipboard: true);
-        Assert.Equal(["copied deliberately"], spoken);
-        Assert.Equal(1, clipboardReads);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TogglingReadAloudStopsPlaybackInsteadOfOpeningTheMicrophone(bool clickMic)
-    {
-        var recordings = 0;
-        CancellationToken playbackToken = default;
-        var interaction = New(
-            record: (_, _, _) => { recordings++; return Task.FromResult(""); },
-            select: (_, _) => Task.FromResult("The selected text"),
-            speak: (_, token, _) => { playbackToken = token; return Task.Delay(Timeout.Infinite, token); });
-
-        var turn = interaction.ReadAsync(17);
-        if (clickMic)
-        {
-            await interaction.ToggleDictationAsync();
-        }
-        else
-        {
-            await interaction.ReadAsync(17);
-        }
-        await turn.WaitAsync(TimeSpan.FromSeconds(5));
-
-        Assert.True(playbackToken.IsCancellationRequested);
-        Assert.False(interaction.IsReading);
-        Assert.Equal("Stopped", interaction.View.Title);
-        Assert.Equal(0, recordings);
-    }
-
-    [Fact]
-    public async Task DictationBlocksSelectionAndPlayback()
-    {
-        var result = PendingTranscript();
-        var selections = 0;
-        var interaction = New((_, _, _) => result.Task,
-            select: (_, _) => { selections++; return Task.FromResult("not now"); },
-            speak: (_, _, _) => throw new InvalidOperationException("Playback should not start."));
-
-        var turn = interaction.ToggleDictationAsync();
-        await interaction.ReadAsync(17);
-        result.SetResult("");
-        await turn;
-
-        Assert.Equal(0, selections);
-    }
-
-    [Fact]
-    public async Task ReadAloudStaysPreparingUntilTheSpeakerStarts()
-    {
-        var playback = PendingTranscript();
-        var playing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Action? start = null;
-        var interaction = New(select: (_, _) => Task.FromResult("The selected text"),
-            speak: (_, _, started) => { start = started; return playback.Task; });
-        interaction.Changed += view =>
-        {
-            if (view.Title == "Reading aloud")
-            {
-                playing.TrySetResult();
-            }
-        };
-
-        var turn = interaction.ReadAsync(17);
-        Assert.Equal("Preparing to read", interaction.View.Title);
-        start!();
-        await playing.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        playback.SetResult("");
-        await turn;
-
-        Assert.False(interaction.IsReading);
-    }
-
     private static TaskCompletionSource<string> PendingTranscript() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    private static Interaction New(RecordSpeech? record = null, Func<nint, CancellationToken, Task<string>>? select = null,
-        Func<string>? read = null, SpeakSpeech? speak = null, Action<string>? copy = null) =>
-        new(record, select ?? ((_, _) => Task.FromResult("")), read ?? (() => ""), speak, copy ?? (_ => { }));
 }

@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Unit tests and Windows publish
+    name: Unit tests and Windows installer
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
@@ -47,14 +47,9 @@ jobs:
           'Core branch coverage: {0:P1}; overall: {1:P1}' -f $core, $overall |
             Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
           if ($core -lt 0.70) { throw 'Core branch coverage is below 70%' }
-      - name: Publish and verify the Windows executable
+      - name: Verify the Windows MSI lifecycle
         shell: pwsh
         run: |
-          dotnet publish .\src\Hush\Hush.csproj -c Release --self-contained true -p:RestoreLockedMode=true -o dist
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Test-Path -LiteralPath .\dist\voices\af_heart.npy -PathType Leaf)) { throw 'Published Kokoro voice is missing' }
-          $stdout = Join-Path $env:RUNNER_TEMP 'hush-version.txt'
-          $process = Start-Process .\dist\Hush.exe --version -RedirectStandardOutput $stdout -PassThru -Wait
-          $version = Get-Content -LiteralPath $stdout
-          if ($process.ExitCode -ne 0 -or $version -notmatch '^Hush \d+\.\d+\.\d+$') { throw 'Published Hush could not start' }
-          Write-Host $version
+          $initial = .\installer\Build-Msi.ps1 -Version 0.0.1
+          $current = .\installer\Build-Msi.ps1
+          .\installer\Test-Msi.ps1 -InitialMsi $initial.FullName -UpgradeMsi $current.FullName

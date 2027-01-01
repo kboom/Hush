@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Channels;
-using Microsoft.ML.OnnxRuntime;
 using NAudio;
 using NAudio.Wave;
 
@@ -15,16 +14,11 @@ internal sealed class SpeechAudio(string modelDirectory)
     private const int PreviewWindow = WhisperModel.SampleRate * 10;
 
     private readonly Lazy<WhisperModel> whisper = new(() => new(Path.Combine(modelDirectory, WhisperModel.FileName)));
-    private readonly Lazy<VoiceModel> voice = new(() => new(Path.Combine(modelDirectory, VoiceModel.FileName)));
 
     public bool CanDictate => File.Exists(Path.Combine(modelDirectory, WhisperModel.FileName));
-    public bool CanRead => File.Exists(Path.Combine(modelDirectory, VoiceModel.FileName));
 
     public Task<string> RecordAsync(CancellationToken stop, CancellationToken cancel, IProgress<RecordingUpdate> progress) =>
         Task.Run(() => CaptureAsync(stop, cancel, progress), cancel);
-
-    public Task PlayAsync(string text, CancellationToken cancel, Action started) =>
-        Task.Run(() => PlayCoreAsync(text, cancel, started), cancel);
 
     private async Task<string> CaptureAsync(
         CancellationToken stop, CancellationToken cancel, IProgress<RecordingUpdate> progress)
@@ -151,69 +145,8 @@ internal sealed class SpeechAudio(string modelDirectory)
         }
     }
 
-    private async Task PlayCoreAsync(string text, CancellationToken cancel, Action playbackStarted)
-    {
-        var buffer = new BufferedWaveProvider(new WaveFormat(VoiceModel.SampleRate, 16, 1));
-        using var output = new WaveOutEvent { DeviceNumber = -1, DesiredLatency = 120 };
-        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        output.PlaybackStopped += (_, result) =>
-        {
-            if (result.Exception is { } error)
-            {
-                completed.TrySetException(error);
-            }
-            else
-            {
-                completed.TrySetResult();
-            }
-        };
-
-        var started = false;
-        foreach (var samples in voice.Value.Synthesize(text, cancel))
-        {
-            var pcm = new short[samples.Length];
-            for (var i = 0; i < pcm.Length; i++)
-            {
-                pcm[i] = (short)(Math.Clamp(samples[i], -1, 1) * short.MaxValue);
-            }
-            var bytes = MemoryMarshal.AsBytes(pcm.AsSpan()).ToArray();
-            if (!started)
-            {
-                output.Init(buffer);
-            }
-            for (var position = 0; position < bytes.Length;)
-            {
-                cancel.ThrowIfCancellationRequested();
-                while (buffer.BufferedDuration > TimeSpan.FromMilliseconds(240))
-                {
-                    if (completed.Task.IsCompleted)
-                    {
-                        await completed.Task;
-                        throw new IOException("The speaker stopped unexpectedly.");
-                    }
-                    await Task.Delay(20, cancel);
-                }
-                var count = Math.Min(4800, bytes.Length - position);
-                buffer.AddSamples(bytes, position, count);
-                position += count;
-                if (!started)
-                {
-                    output.Play();
-                    started = true;
-                    playbackStarted();
-                }
-            }
-        }
-        if (!started)
-        {
-            throw new InvalidDataException("Local voice produced no audio.");
-        }
-        buffer.ReadFully = false;
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(4), cancel);
-    }
-
     internal static bool IsDeviceOrModelError(Exception error) => error is IOException or Win32Exception
-        or MmException or OnnxRuntimeException or DllNotFoundException or InvalidOperationException
+        or MmException or DllNotFoundException or InvalidOperationException
         or BadImageFormatException or TimeoutException or Whisper.net.WhisperModelLoadException;
 }
 
