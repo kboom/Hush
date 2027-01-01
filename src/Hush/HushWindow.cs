@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using OverlayIcon = Hush.Icon;
 using ShapePath = System.Windows.Shapes.Path;
@@ -14,6 +15,9 @@ internal sealed class HushWindow : Window
     private const int DictationKey = 1;
     private const int SelectionKey = 2;
     private const uint CtrlAltNoRepeat = 0x4003;
+    private const int MicSize = 34;
+    private const double MicOpacity = 0.60;
+    private const double HoverOpacity = 0.85;
     private static readonly Brush BackgroundInk = Ink(0x21, 0x1C, 0x2C);
     private static readonly Brush Edge = Ink(0x55, 0x49, 0x60);
     private static readonly Brush TextInk = Ink(0xF7, 0xF0, 0xFF);
@@ -21,13 +25,16 @@ internal sealed class HushWindow : Window
     private static readonly Brush Lavender = Ink(0xDE, 0xD0, 0xFF);
     private static readonly Brush Rose = Ink(0xFF, 0xD0, 0xDE);
     private static readonly Brush Mint = Ink(0xCF, 0xF5, 0xDF);
+    private static readonly Brush MicLavender = Ink(0x5C, 0x40, 0x88);
+    private static readonly Brush MicRose = Ink(0x9C, 0x2C, 0x50);
+    private static readonly Brush MicMint = Ink(0x17, 0x67, 0x44);
     private static readonly Geometry[] Glyphs =
     [
         Geometry.Parse("M10,4 A2,2 0 0 1 14,4 V11 A2,2 0 0 1 10,11 Z M7,10 V11 A5,5 0 0 0 17,11 V10 M12,16 V20 M9,20 H15"),
-        Geometry.Parse("M7,7 H17 V17 H7 Z"),
+        new RectangleGeometry(new Rect(3, 3, 15, 15), 3, 3),
         Geometry.Parse("M5,12 H6 M11.5,12 H12.5 M18,12 H19"),
         Geometry.Parse("M4,9 H8 L13,5 V19 L8,15 H4 Z M16,9 Q19,12 16,15 M19,6 Q24,12 19,18"),
-        Geometry.Parse("M5,12 L10,17 L19,7"),
+        Geometry.Parse("M3,10.5 L8,15.5 L18,5.5"),
         Geometry.Parse("M18,10 A6,6 0 1 0 18,15 M19,5 V10 H14")
     ];
 
@@ -37,7 +44,18 @@ internal sealed class HushWindow : Window
     private readonly TextBlock title = new() { FontWeight = FontWeights.SemiBold };
     private readonly TextBlock body = new() { TextWrapping = TextWrapping.Wrap, Foreground = TextInk };
     private readonly TextBlock hint = new() { Foreground = HintInk, FontSize = 11 };
-    private readonly ShapePath glyph = new() { Width = 25, Height = 25, Stretch = Stretch.Uniform, StrokeThickness = 2 };
+    private readonly ShapePath glyph = new()
+    {
+        Width = 21,
+        Height = 21,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+        Stretch = Stretch.Uniform,
+        StrokeThickness = 2,
+        StrokeStartLineCap = PenLineCap.Round,
+        StrokeEndLineCap = PenLineCap.Round,
+        Opacity = MicOpacity
+    };
     private readonly WindowsDesktop.Rect work;
     private bool dictateHotkey, readHotkey;
     private nint handle, previewHandle;
@@ -55,24 +73,23 @@ internal sealed class HushWindow : Window
         };
 
         Title = "Hush";
-        Width = Height = 54;
+        Width = Height = MicSize;
         Configure(this);
         Configure(preview);
-        var face = new Border
+        var ring = new Ellipse
         {
-            Background = BackgroundInk,
-            BorderBrush = Edge,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(27),
-            Cursor = Cursors.Hand,
-            Child = glyph
+            Stroke = new SolidColorBrush(Color.FromArgb(96, 0x5C, 0x40, 0x88)),
+            StrokeThickness = 1,
+            // Layered windows pass clicks through pixels with zero alpha.
+            Fill = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0))
         };
-        Content = face;
-        face.MouseLeftButtonUp += async (_, _) => await interaction.ToggleDictationAsync();
-        face.MouseEnter += (_, _) => face.BorderBrush = Lavender;
-        face.MouseLeave += (_, _) => face.BorderBrush = Edge;
-        face.ContextMenu = new ContextMenu();
-        face.ContextMenuOpening += (_, _) => PopulateMenu(face.ContextMenu);
+        var button = new Grid { Cursor = Cursors.Hand, Children = { ring, glyph } };
+        Content = button;
+        button.MouseLeftButtonUp += async (_, _) => await interaction.ToggleDictationAsync();
+        button.MouseEnter += (_, _) => glyph.Opacity = HoverOpacity;
+        button.MouseLeave += (_, _) => glyph.Opacity = MicOpacity;
+        button.ContextMenu = new ContextMenu();
+        button.ContextMenuOpening += (_, _) => PopulateMenu(button.ContextMenu);
 
         var labels = new DockPanel();
         var badge = new TextBlock { Text = "ON DEVICE", Foreground = HintInk, FontSize = 10, HorizontalAlignment = HorizontalAlignment.Right };
@@ -123,7 +140,7 @@ internal sealed class HushWindow : Window
         }
     }
 
-    internal bool HasOverlayStyles() => WindowsDesktop.IsNonActivatingOverlay(handle);
+    internal bool HasOverlayStyles() => WindowsDesktop.IsNonActivatingOverlay(handle, MicSize);
 
     internal void ReportMissingModels() => interaction.Notice("Hush needs local speech models", "See the setup instructions");
 
@@ -207,15 +224,20 @@ internal sealed class HushWindow : Window
 
     private void Render(Overlay view)
     {
-        var ink = view.Icon switch
+        var (ink, stroke) = view.Icon switch
         {
-            OverlayIcon.Listening or OverlayIcon.Retry => Rose,
-            OverlayIcon.Copied => Mint,
-            _ => Lavender
+            OverlayIcon.Listening or OverlayIcon.Retry => (Rose, MicRose),
+            OverlayIcon.Copied => (Mint, MicMint),
+            _ => (Lavender, MicLavender)
         };
+        var isStop = view.Icon == OverlayIcon.Listening;
+        var isCheck = view.Icon == OverlayIcon.Copied;
         glyph.Data = Glyphs[(int)view.Icon];
-        glyph.Stroke = ink;
-        glyph.Fill = view.Icon == OverlayIcon.Listening ? ink : Brushes.Transparent;
+        glyph.Stretch = isStop || isCheck ? Stretch.None : Stretch.Uniform;
+        glyph.Stroke = isStop ? null : stroke;
+        glyph.Fill = isStop ? stroke : null;
+        glyph.StrokeThickness = isCheck ? 2.5 : 2;
+        glyph.StrokeLineJoin = isCheck ? PenLineJoin.Round : PenLineJoin.Miter;
         clearTimer.Stop();
         if (view.Title.Length == 0)
         {

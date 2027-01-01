@@ -59,13 +59,16 @@ internal static class WindowsDesktop
 
     public static int Scale(nint window, int dip) => (int)Math.Round(GetDpiForWindow(window) * dip / 96.0);
 
-    public static bool IsNonActivatingOverlay(nint window)
+    public static bool IsNonActivatingOverlay(nint window, int size)
     {
         const int flags = Topmost | NoActivate | Layered;
-        return (GetWindowLongPtr(window, ExtendedStyle) & flags) == flags &&
-            GetWindowRect(window, out var bounds) &&
-            bounds.Right - bounds.Left == bounds.Bottom - bounds.Top &&
-            bounds.Right - bounds.Left == Scale(window, 54);
+        if ((GetWindowLongPtr(window, ExtendedStyle) & flags) != flags || !GetWindowRect(window, out var bounds))
+        {
+            return false;
+        }
+
+        var width = bounds.Right - bounds.Left;
+        return width == bounds.Bottom - bounds.Top && Math.Abs(width - GetDpiForWindow(window) * size / 96.0) < 1;
     }
 
     private static nint PreventActivation(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)

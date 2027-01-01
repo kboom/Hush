@@ -2,13 +2,15 @@
 
 **Minimal, real-time dictation for Windows.** One floating button shows words as you speak and continuously revises the preview as more speech comes in. Stop to copy the final text. Hush never types or pastes for you.
 
-<img src="docs/hush-listening.png" alt="Hush's listening overlay with a live transcript preview and a round stop button" width="504">
+<img src="docs/hush-demo.gif" alt="Hush shows a transcript as words appear, corrects pear to pier, and confirms that the final text was copied" width="600">
+
+*Demo of the Hush overlay with scripted text. No desktop or microphone recording.*
 
 Dictation runs locally on your NVIDIA GPU with Whisper and CUDA 12. Optional Read Aloud runs locally on the CPU with Kokoro. No cloud speech service, account, or Python required.
 
 ## Use it
 
-After setup, open `dist\Hush.exe` or double-click `Hush.cmd` from the repository root. The round mic sits just above the taskbar on the monitor you started on. It stays above normal apps without taking focus and renders at the monitor's pixel density, without changing your Windows scaling.
+After setup, open `dist\Hush.exe` or double-click `Hush.cmd` from the repository root. A translucent mic inside a faint ring sits just above the taskbar on the monitor you started on. Click anywhere inside the ring; content underneath remains visible. Hush stays above normal apps without taking focus.
 
 | Action | What Hush does |
 |---|---|
