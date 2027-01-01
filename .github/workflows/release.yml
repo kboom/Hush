@@ -3,12 +3,21 @@ name: Windows release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to build and publish
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+env:
+  RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+
 concurrency:
-  group: windows-release-${{ github.ref }}
+  group: windows-release-refs/tags/${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -21,6 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
           persist-credentials: false
       - name: Check release tag and redistribution approval
@@ -32,7 +42,7 @@ jobs:
           [xml] $project = Get-Content -LiteralPath .\src\Hush\Hush.csproj -Raw
           $version = $project.Project.PropertyGroup.Version
           if ($version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' -or
-              $env:GITHUB_REF_NAME -cne "v$version") {
+              $env:RELEASE_TAG -cne "v$version") {
             throw 'The release tag must match the three-part version in Hush.csproj.'
           }
           $commit = git rev-parse HEAD
@@ -83,12 +93,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           BUILT_COMMIT: ${{ needs.build.outputs.commit }}
         run: |
-          tag_commit=$(gh api "repos/$GH_REPO/commits/tags/$GITHUB_REF_NAME" --jq .sha)
+          tag_commit=$(gh api "repos/$GH_REPO/commits/refs%2Ftags%2F$RELEASE_TAG" --jq .sha)
           if [[ "$tag_commit" != "$BUILT_COMMIT" || -z "$BUILT_COMMIT" ]]; then
             echo 'Release tag no longer points to the tested commit.' >&2
             exit 1
           fi
-          msi="release/Hush-${GITHUB_REF_NAME#v}-win-x64.msi"
+          msi="release/Hush-${RELEASE_TAG#v}-win-x64.msi"
           test -s "$msi"
-          gh release create "$GITHUB_REF_NAME" "$msi" --verify-tag --generate-notes \
+          gh release create "$RELEASE_TAG" "$msi" --verify-tag --generate-notes \
             --notes 'Unsigned Windows x64 installer. To upgrade, quit Hush and run the new MSI. Existing model files are kept.'

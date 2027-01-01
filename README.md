@@ -78,6 +78,8 @@ The MSI goes to `installer\bin\msi` and uses the version in `src\Hush\Hush.cspro
 
 **Public release is blocked until the payload is cleared for redistribution** (see [Third-party licenses](THIRD-PARTY-NOTICES.md#redistributing-binaries)). Once cleared, set the Actions repository variable `HUSH_REDISTRIBUTION_APPROVED_SHA` to the full commit SHA reviewed for release. Push a tag matching that commit's version on `main`, such as `v0.1.0`. The release workflow tests the MSI's install, upgrade, and uninstall before publishing the tested file. It requires no signing secrets. Use a higher three-part version for each new release.
 
+If publication fails after tagging and the workflow itself needs a fix, run **Windows release** on `main` with the existing tag as `release_tag`. It rebuilds and tests the approved tagged commit without moving the tag.
+
 ## License
 
 Hush's source is under the [MIT License](LICENSE). The source repository does not include model weights or prebuilt binaries. See [Third-party licenses](THIRD-PARTY-NOTICES.md) for what the build uses and what must be checked before redistributing it.
