@@ -24,21 +24,27 @@ function Invoke-Installer($Action, $Package, $LogName, $ExpectedExit = 0) {
     }
 }
 
-function Assert-Installed($Package) {
+function Assert-Installed($Package, $LogName) {
     $name = [IO.Path]::GetFileName($Package)
     if ($name -notmatch '^Hush-(?<version>\d+\.\d+\.\d+)-win-x64\.msi$') {
         throw "Unexpected package name: $name"
     }
     $expected = "Hush $($Matches.version)"
-    $actual = (& (Join-Path $installDir 'Hush.exe') --version | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) {
-        throw "Installed executable reported '$actual'; expected '$expected'."
-    }
-    foreach ($file in $shortcut,
+    $exe = Join-Path $installDir 'Hush.exe'
+    foreach ($file in $exe, $shortcut,
         (Join-Path $installDir 'runtimes\cuda12\win-x64\ggml-cuda-whisper.dll'),
         (Join-Path $installDir 'licenses\DotNet-Runtime-NOTICES.txt'),
         (Join-Path $installDir 'licenses\WindowsDesktop-NOTICES.txt')) {
-        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing installed file: $file" }
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+            Select-String -LiteralPath (Join-Path $logs "$LogName.log") `
+                -Pattern '^Property\([CS]\): (INSTALLFOLDER|ALLUSERS|MSIINSTALLPERUSER|LocalAppDataFolder) = ' |
+                ForEach-Object { Write-Host $_.Line }
+            throw "Missing installed file: $file"
+        }
+    }
+    $actual = (& $exe --version | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) {
+        throw "Installed executable reported '$actual'; expected '$expected'."
     }
     if (Test-Path -LiteralPath (Join-Path $installDir 'runtimes\cuda12\linux-x64')) {
         throw 'The Windows package installed Linux libraries.'
@@ -49,9 +55,9 @@ New-Item -ItemType Directory -Path $modelDir | Out-Null
 $modelProbe = Join-Path $modelDir 'keep-me.txt'
 Set-Content -LiteralPath $modelProbe -Value 'User-owned model data'
 Invoke-Installer /i $initial install
-Assert-Installed $initial
+Assert-Installed $initial install
 Invoke-Installer /i $upgrade upgrade
-Assert-Installed $upgrade
+Assert-Installed $upgrade upgrade
 Invoke-Installer /x $initial old-product 1605
 Invoke-Installer /x $upgrade uninstall
 if ((Test-Path -LiteralPath $installDir) -or (Test-Path -LiteralPath $shortcut)) {

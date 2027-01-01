@@ -64,7 +64,7 @@ For a live check, dictate a short sentence and paste the final transcript into a
 
 When available, download `Hush-<version>-win-x64.msi` from [GitHub Releases](https://github.com/kboom/Hush/releases). The MSI is unsigned: Windows may show an unknown-publisher warning, and managed devices may block the install.
 
-The MSI installs for the current user under `%LOCALAPPDATA%\Programs\Hush` and adds a **Hush** Start menu shortcut. To update an MSI installation, quit Hush and run the newer MSI; no uninstall is needed. The update replaces the installed app and keeps the model files. To remove the app, use **Settings → Apps → Installed apps**. The installer does not install the CUDA prerequisites or models, add a startup entry, or launch Hush automatically.
+By default, the MSI installs for the current user under `%LOCALAPPDATA%\Programs\Hush` and adds a **Hush** Start menu shortcut. To update an MSI installation, quit Hush and run the newer MSI; no uninstall is needed. The update replaces the installed app and keeps the model files. To remove the app, use **Settings → Apps → Installed apps**. The installer does not install the CUDA prerequisites or models, add a startup entry, or launch Hush automatically.
 
 ## Build and publish the MSI
 

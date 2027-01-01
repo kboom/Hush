@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Id="kboom.Hush" Name="Hush" Manufacturer="Hush" Version="$(var.HushVersion)" Scope="perUser">
+  <Package Id="kboom.Hush" Name="Hush" Manufacturer="Hush" Version="$(var.HushVersion)" Scope="perUserOrMachine">
     <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of Hush is already installed." />
     <Media Id="1" Cabinet="hush.cab" EmbedCab="yes" />
 
